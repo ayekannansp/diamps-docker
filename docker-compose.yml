@@ -1,0 +1,53 @@
+# =============================================================================
+# Hytton MAS BLE Service - Docker Compose
+# Version: 1.1 | February 2026
+#
+# Quick Start (simulation mode - no hardware needed):
+#   docker compose up
+#
+# Then test:
+#   python3 ble_test_client.py
+#   # or: nc localhost 9001
+# =============================================================================
+
+services:
+  # Simulation mode - TCP server, no BLE hardware required
+  hytton-mas-sim:
+    build: .
+    image: hytton-mas-ble:latest
+    container_name: hytton-mas-ble
+    environment:
+      - BLE_MODE=simulate
+    ports:
+      - "9001:9001"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import socket; s=socket.socket(); s.settimeout(2); s.connect(('localhost',9001)); s.close()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # Run tests against the simulator
+  test:
+    build: .
+    image: hytton-mas-ble:latest
+    container_name: hytton-mas-test
+    entrypoint: ["python3", "/app/ble_test_client.py", "--host", "hytton-mas-sim"]
+    depends_on:
+      hytton-mas-sim:
+        condition: service_healthy
+    profiles:
+      - test
+
+  # Real BLE mode - uncomment to use on Raspberry Pi with BLE hardware
+  # hytton-mas-ble:
+  #   build: .
+  #   image: hytton-mas-ble:latest
+  #   container_name: hytton-mas-ble-hw
+  #   privileged: true
+  #   network_mode: host
+  #   environment:
+  #     - BLE_MODE=ble
+  #   volumes:
+  #     - /var/run/dbus:/var/run/dbus
+  #   restart: unless-stopped
